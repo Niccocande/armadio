@@ -1,0 +1,28 @@
+<!DOCTYPE html><html lang="it"><head><meta charset="utf-8"><title>Armadio</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Armadio">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icona-192.png"><link rel="apple-touch-icon" href="icona-180.png">
+<style>@font-face{font-family:"Hanken Grotesk";src:url(hanken.woff2) format("woff2");font-weight:400 800;font-display:swap}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-content:center;padding:24px;background:#dce1df;color:#15181b;font:16px/1.45 "Hanken Grotesk",system-ui,sans-serif}
+form{width:min(340px,calc(100vw - 48px));display:grid;gap:12px}h1{margin:0;font-size:30px;line-height:1.1;letter-spacing:-.02em}p{margin:0;color:#4b5157;text-wrap:pretty}label{font-weight:600;margin-top:10px}
+input,button{font:600 17px/1 "Hanken Grotesk",system-ui,sans-serif;height:52px;border-radius:12px;border:0;width:100%}input{padding:0 16px;background:#fff;color:#15181b;font-weight:500;caret-color:#2347c5}button{background:#15181b;color:#fff;cursor:pointer}button:hover{background:#33383e}button:disabled{background:#6a7076;cursor:default}
+:focus-visible{outline:2.5px solid #2347c5;outline-offset:2px}#e{color:#9b1c13;font-weight:600}#e:empty{display:none}</style></head><body>
+<form id="f"><h1>Armadio</h1><p>È un armadio privato. Serve il codice una volta sola, poi questo dispositivo lo ricorda.</p>
+<label for="c">Codice</label><input id="c" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required><p id="e" role="alert"></p><button id="b">Apri</button></form>
+<script>{
+const SALE='XwiNY+3yEvlIMgQgsFSOZA==',GIRI=600000,PROVA='r0yHa/rW9f093UHhZYA6OHK0gt/BYmx1+hDCgZqHnSjzqhY=',$=i=>document.getElementById(i),b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('armadio',1);r.onupgradeneeded=()=>r.result.createObjectStore('k');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const tieni=async v=>{const d=await db();await new Promise((ok,no)=>{const t=d.transaction('k','readwrite');t.objectStore('k').put(v,'chiavi');t.oncomplete=ok;t.onerror=()=>no(t.error)});d.close()};
+const pronto=async()=>{if(!navigator.serviceWorker)throw 0;await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;for(let i=0;i<50&&!navigator.serviceWorker.controller;i++)await new Promise(r=>setTimeout(r,100));if(!navigator.serviceWorker.controller)throw 0};
+const parti=pronto();parti.catch(()=>{});
+// se il codice c'e' gia' (ricarica forzata o prima apertura senza sw) si entra da soli, una volta
+(async()=>{const d=await db(),k=await new Promise(ok=>{const r=d.transaction('k').objectStore('k').get('chiavi');r.onsuccess=()=>ok(r.result)});d.close();if(k&&!sessionStorage.getItem('giro')){sessionStorage.setItem('giro',1);await parti;location.reload()}})().catch(()=>{});
+$('f').addEventListener('submit',async e=>{e.preventDefault();$('e').textContent='';$('b').disabled=true;$('b').textContent='Controllo…';
+ try{const t=$('c').value.toLowerCase().replace(/[^a-z]/g,''),base=await crypto.subtle.importKey('raw',new TextEncoder().encode(t),'PBKDF2',false,['deriveBits']);
+  const bit=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:b64(SALE),iterations:GIRI},base,512));
+  const aes=await crypto.subtle.importKey('raw',bit.slice(0,32),'AES-GCM',false,['decrypt']),mac=await crypto.subtle.importKey('raw',bit.slice(32),{name:'HMAC',hash:'SHA-256'},false,['sign']),p=b64(PROVA);
+  try{await crypto.subtle.decrypt({name:'AES-GCM',iv:p.slice(0,12),additionalData:new TextEncoder().encode('prova')},aes,p.slice(12))}catch{$('e').textContent='Il codice non è giusto. Controlla e riprova.';$('c').select();return}
+  try{await parti;await tieni({aes,mac})}catch{$('e').textContent='Questo browser non riesce a tenere l\'armadio. Apri il link in Safari o Chrome, non in navigazione privata.';return}
+  sessionStorage.setItem('giro',1);location.reload()
+ }finally{$('b').disabled=false;$('b').textContent='Apri'}})
+}</script></body></html>
